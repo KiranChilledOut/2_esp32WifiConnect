@@ -1,0 +1,82 @@
+#include <Arduino.h>
+#include <WiFiMulti.h>
+#include <WiFiClient.h>
+
+#define WIFI_SSID "kautomateFriends"
+#define WIFI_PASSWORD "Sunilpro@11"
+
+WiFiMulti wifiMulti;
+WiFiClient client;
+
+void setup()
+{
+
+  Serial.begin(921600); // Changed from 921600 to 9600 for PlatformIO compatibility
+  pinMode(LED_BUILTIN, OUTPUT);
+
+  Serial.println("Connecting to WiFi...");
+  wifiMulti.addAP(WIFI_SSID, WIFI_PASSWORD);
+  while (wifiMulti.run() != WL_CONNECTED)
+  {
+    Serial.print(".");
+    delay(100);
+  }
+  Serial.println("\nWiFi Connected Successfully!");
+  Serial.print("IP Address: ");
+  Serial.println(WiFi.localIP());
+  
+}
+
+
+
+
+void loop()
+{
+  digitalWrite(LED_BUILTIN, WiFi.status() == WL_CONNECTED ? HIGH : LOW); // LED ON if connected, OFF if not
+  // Only fetch when WiFi is connected and LED is on
+  if (WiFi.status() == WL_CONNECTED)
+  {
+    Serial.println("\n=== Fetching Random Joke ===");
+
+    // Connect to joke API on port 80 (HTTP)
+    if (client.connect("official-joke-api.appspot.com", 80))
+    {
+      Serial.println("Connected to Joke API");
+
+      // Send HTTP GET request
+      client.println("GET /random_joke HTTP/1.1");
+      client.println("Host: official-joke-api.appspot.com");
+      client.println("Connection: close");
+      client.println();
+
+      // Wait a bit for response
+      delay(500);
+
+      while (client.available())
+      {
+        String line = client.readStringUntil('\n');
+        Serial.println(line);
+      }
+      Serial.println("=====");
+
+      // Close connection
+      client.stop();
+      Serial.println("Connection closed");
+    }
+    else
+    {
+      Serial.println("Failed to connect to Joke API");
+    }
+
+    // Wait 30 seconds before next request
+    delay(1000);
+  }
+  else
+  {
+    // WiFi disconnected, turn off LED
+    digitalWrite(LED_BUILTIN, LOW);
+    Serial.println("WiFi disconnected, attempting to reconnect...");
+    wifiMulti.run();
+    delay(1000);
+  }
+}
